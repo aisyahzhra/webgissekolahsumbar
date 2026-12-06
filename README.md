@@ -7,7 +7,7 @@ Tugas Besar Intern Laboratorium RDBI, Departemen Sistem Informasi, Universitas A
 **Topik:** GIS (Pendidikan)
 
 ## Link
-- Web: https://aisyahzh.ra.github.io/webgis-sekolah-sumbar/
+- Web: https://aisyahzhra.github.io/webgissekolahsumbar/
 
 ## Deskripsi
 WebGIS interaktif untuk melihat sebaran dan kepadatan 5.488 sekolah di 19 kabupaten/kota Sumatera Barat.
