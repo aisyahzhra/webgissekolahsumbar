@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebGIS Sebaran Sekolah Sumatera Barat</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f6f8f9;--card:#fff;--ink:#1c2b33;--mute:#62747e;--line:#dbe3e7;--acc:#0e6b6b;--acc2:#e6f2f2}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:Figtree,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+#app{display:flex;height:100%}
+#panel{width:350px;flex:none;overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:16px;z-index:1000}
+#map{flex:1;min-width:0}
+h1{font-size:18px;line-height:1.25;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+h2{font-size:13px;font-weight:700;margin:18px 0 6px;color:var(--acc)}
+input[type=text],select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#hasil{border:1px solid var(--line);border-radius:6px;margin-top:4px;display:none;max-height:210px;overflow-y:auto}
+#hasil div{padding:7px 10px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--line)}
+#hasil div:last-child{border:0}#hasil div:hover{background:var(--acc2)}
+#hasil small{color:var(--mute);display:block}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;padding:3px 0}
+.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px #0004;flex:none}
+.chk span.n{margin-left:auto;color:var(--mute);font-size:12px}
+button{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:6px;padding:9px 12px;cursor:pointer;width:100%}
+button.sec{background:#fff;color:var(--acc)}
+button.on{background:#b8860b;border-color:#b8860b;color:#fff}
+.two{display:flex;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.chip{width:auto;padding:5px 12px;font-size:13px;border-radius:16px;background:#fff;color:var(--acc)}
+.chip.on{background:var(--acc);color:#fff}
+.total{font-size:28px;font-weight:700;line-height:1}
+.total small{font-size:13px;font-weight:400;color:var(--mute)}
+.mut{font-size:12px;color:var(--mute);margin-top:6px}
+#cwrap{position:relative;margin-top:10px}
+#lihat{margin-top:6px;padding:6px 10px;font-size:13px}
+.fi{font-size:13px;padding:9px 11px;background:var(--acc2);border-radius:6px;margin-bottom:6px;line-height:1.45}
+#dekat{font-size:13px;margin-top:10px}
+#dekat .it{padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
+#dekat small{color:var(--mute)}
+.ring{padding:9px 11px;background:var(--acc2);border-radius:6px;line-height:1.45}
+#err{display:none;background:#fdecea;color:#8a1c12;border-radius:6px;padding:10px;font-size:13px;margin-bottom:12px}
+#tog{display:none}
+.pop h3{margin:0 0 6px;font-size:15px}
+.pop table{border-collapse:collapse;font-size:13px}
+.pop td{padding:2px 8px 2px 0;vertical-align:top}.pop td:first-child{color:var(--mute)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;color:#fff;font-size:12px}
+.cl{background:#0e6b6b;color:#fff;border:3px solid #ffffffd0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;box-shadow:0 1px 5px #0006}
+.legend{background:#fff;padding:9px 11px;border-radius:6px;font:12px/1.6 Figtree,system-ui,sans-serif;box-shadow:0 1px 5px #0004;color:var(--ink)}
+.legend b{display:block;margin:4px 0 2px;font-size:12px}.legend b:first-child{margin-top:0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-2px;border:1.5px solid #fff;box-shadow:0 0 0 1px #0004}
+.legend i.sq{border-radius:2px;border:0;box-shadow:none}
+@media(max-width:760px){
+ #app{flex-direction:column}
+ #panel{width:100%;height:48%;border-right:0;border-bottom:1px solid var(--line)}
+ #map{height:52%}
+ #panel.min{display:none}#panel.min+#map{height:100%}
+ #tog{display:block;position:absolute;z-index:1001;left:10px;bottom:10px;width:auto}
+}
+</style>
+</head>
+<body>
+<button id="tog" class="sec" onclick="document.getElementById('panel').classList.toggle('min');setTimeout(()=>map.invalidateSize(),50)">Panel</button>
+<div id="app">
+<aside id="panel">
+ <h1>Sebaran dan Kepadatan Sekolah di Sumatera Barat</h1>
+ <p class="sub">5.488 sekolah, 19 kabupaten/kota</p>
+ <div id="err"></div>
+
+ <h2>Cari sekolah</h2>
+ <input type="text" id="q" placeholder="Nama sekolah atau NPSN" autocomplete="off">
+ <div id="hasil"></div>
+
+ <h2>Jenjang</h2>
+ <div id="jenjang"></div>
+
+ <h2>Status dan wilayah</h2>
+ <select id="status"><option value="">Semua status</option><option>Negeri</option><option>Swasta</option></select>
+ <div style="margin-top:8px"><select id="kota"><option value="">Semua kabupaten/kota</option></select></div>
+ <div class="two" style="margin-top:10px"><button id="b-apply">Terapkan filter</button><button class="sec" id="reset">Atur ulang</button></div>
+
+ <h2>Hasil filter</h2>
+ <div class="total" id="total">0 <small>sekolah</small></div>
+ <div class="mut" id="ns"></div>
+ <div id="cwrap"><canvas id="chart"></canvas></div>
+ <button class="sec" id="lihat" style="display:none"></button>
+
+ <h2>Layer</h2>
+ <label class="chk"><input type="checkbox" id="l-titik" checked> Titik sekolah</label>
+ <label class="chk"><input type="checkbox" id="l-heat"> Heatmap</label>
+ <label class="chk"><input type="checkbox" id="l-hex" checked> Kepadatan (heksagon 10 km)</label>
+ <label class="chk"><input type="checkbox" id="l-buf"> Jangkauan SMA/SMK (radius 5 km)</label>
+
+ <h2>Sekolah terdekat</h2>
+ <div class="mut" style="margin:0">Jenjang yang dicari</div>
+ <div class="chips" id="nstage"></div>
+ <div class="two">
+  <div style="flex:1"><div class="mut" style="margin:0 0 4px">Jumlah hasil</div><select id="ncount"><option value="5">5 terdekat</option><option value="10">10 terdekat</option></select></div>
+  <div style="flex:1"><div class="mut" style="margin:0 0 4px">Radius analisis: <b id="rv">5</b> km</div><input type="range" id="rad" min="1" max="30" value="5" style="width:100%"></div>
+ </div>
+ <div class="two" style="margin-top:10px">
+  <button class="sec" id="b-gps">Lokasi saya</button>
+  <button class="sec" id="b-pick">Pilih titik di peta</button>
+ </div>
+ <div style="margin-top:8px"><button class="sec" id="b-clear">Hapus hasil dan atur ulang</button></div>
+ <div class="mut" id="nmsg"></div>
+ <div id="dekat"></div>
+</aside>
+<div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const COL={SD:'#F28E2B',SMP:'#1F4E9C',SMA:'#D62728',SMK:'#8E44AD',SLB:'#F1C40F'};
+const HEX=['#ffffb2','#fecc5c','#fd8d3c','#e31a1c','#800026'];
+const HLAB=['1–13','14–35','36–66','67–126','127–290'];
+const BRK=[13,35,66,126];
+const $=id=>document.getElementById(id);
+const norm=s=>['SLB','SDLB','SMLB','SMPLB'].includes(s)?'SLB':s;
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('id-ID');
+const pct=(a,b)=>(a/b*100).toFixed(1).replace('.',',')+'%';
+const short=t=>String(t).replace('Kabupaten ','Kab. ');
+
+document.querySelectorAll('input,select').forEach(i=>i.setAttribute('autocomplete','off'));
+/* ---------- peta ---------- */
+const map=L.map('map',{center:[-0.8,100.6],zoom:8});
+const bases={
+ 'Peta jalan (OSM)':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}),
+ 'Citra satelit':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri'}),
+ 'Peta gelap':L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap, CARTO'})
+};
+bases['Peta jalan (OSM)'].addTo(map);
+L.control.layers(bases,null,{position:'topright',collapsed:false}).addTo(map);
+L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+map.createPane('poly').style.zIndex=380;
+
+const legend=L.control({position:'bottomright'});
+legend.onAdd=()=>{const d=L.DomUtil.create('div','legend');
+ d.innerHTML='<b>Jenjang</b>'+Object.keys(COL).map(k=>`<div><i style="background:${COL[k]}"></i>${k}</div>`).join('')+
+ '<b>Sekolah per heksagon 10 km</b>'+HEX.map((c,i)=>`<div><i class="sq" style="background:${c}"></i>${HLAB[i]}</div>`).join('')+
+ '<b>Jangkauan</b><div><i class="sq" style="background:#3182BD66;box-shadow:0 0 0 1px #08519C"></i>Radius 5 km SMA/SMK</div>';
+ return d};
+legend.addTo(map);
+
+const cluster=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:45,disableClusteringAtZoom:16,iconCreateFunction:c=>{const n=c.getChildCount(),z=n<100?34:n<1000?42:50;return L.divIcon({html:`<div class="cl" style="width:${z}px;height:${z}px;font-size:13px">${fmt(n)}</div>`,className:'',iconSize:[z,z]})}}).addTo(map);
+const heat=L.heatLayer?L.heatLayer([],{radius:16,blur:20,maxZoom:12,minOpacity:.35}):{setLatLngs(){}};
+const dekatLayer=L.layerGroup().addTo(map);
+let hexL,bufL,bufPolys=[],schools=[],filtered=[];
+
+/* ---------- util geometri ---------- */
+function inRing(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function inBuffer(x,y){
+ for(const p of bufPolys){
+  if(x<p.bb[0]||x>p.bb[2]||y<p.bb[1]||y>p.bb[3])continue;
+  if(inRing(x,y,p.rings[0])){let h=false;for(let k=1;k<p.rings.length;k++)if(inRing(x,y,p.rings[k])){h=true;break}if(!h)return true}
+ }return false}
+
+/* ---------- popup ---------- */
+function popup(s){const p=s.p;
+ return `<div class="pop"><h3>${esc(p.school_name)}</h3>
+ <span class="tag" style="background:${COL[s.j]};${s.j==='SLB'?'color:#222':''}">${esc(p.stage)}</span>
+ <table style="margin-top:8px"><tr><td>NPSN</td><td>${esc(p.npsn)}</td></tr>
+ <tr><td>Status</td><td>${esc(p.status_label)}</td></tr>
+ <tr><td>Kecamatan</td><td>${esc((p.district||'').replace(/^Kec\.\s*/,''))}</td></tr>
+ <tr><td>Kab/Kota</td><td>${esc(p.city_name)}</td></tr>
+ <tr><td>Alamat</td><td>${esc(p.street_name)}</td></tr>
+ <tr><td>Koordinat</td><td>${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</td></tr></table></div>`}
+
+function hexColor(n){let i=0;while(i<BRK.length&&n>BRK[i])i++;return HEX[i]}
+
+/* ---------- bangun ---------- */
+function build(sek,hex,buf){
+ buf.features.forEach(f=>{
+  const g=f.geometry,list=g.type==='Polygon'?[g.coordinates]:g.coordinates;
+  list.forEach(rings=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;rings[0].forEach(q=>{a=Math.min(a,q[0]);c=Math.max(c,q[0]);b=Math.min(b,q[1]);d=Math.max(d,q[1])});bufPolys.push({rings,bb:[a,b,c,d]})});
+ });
+ schools=sek.features.map((f,i)=>{
+  const p=f.properties,[lng,lat]=f.geometry.coordinates,j=norm(p.stage);
+  const m=L.circleMarker([lat,lng],{radius:5,fillColor:COL[j]||'#777',color:'#fff',weight:1,fillOpacity:.9});
+  const s={i,p,lat,lng,j,m,inBuf:inBuffer(lng,lat)};
+  m.bindPopup(()=>popup(s),{maxWidth:280});return s;
+ });
+ const jc={};schools.forEach(s=>jc[s.j]=(jc[s.j]||0)+1);
+ $('jenjang').innerHTML=Object.keys(COL).map(k=>
+  `<label class="chk"><input type="checkbox" class="jj" value="${k}" checked><span class="dot" style="background:${COL[k]}"></span>${k==='SLB'?'SLB (sekolah luar biasa)':k}<span class="n">${fmt(jc[k]||0)}</span></label>`).join('');
+ document.querySelectorAll('.jj').forEach(c=>c.onchange=()=>setPending(true));
+ $('kota').innerHTML+=[...new Set(schools.map(s=>s.p.city_name))].sort().map(k=>`<option>${esc(k)}</option>`).join('');
+
+ hexL=L.geoJSON(hex,{pane:'poly',style:f=>({fillColor:hexColor(f.properties.jml_sekolah),fillOpacity:.65,color:'#fff',weight:.6}),
+  onEachFeature:(f,l)=>l.bindPopup(`<div class="pop"><h3>${f.properties.jml_sekolah} sekolah</h3>dalam area heksagon 10 km</div>`)}).addTo(map);
+ bufL=L.geoJSON(buf,{pane:'poly',style:{color:'#08519C',weight:1.2,fillColor:'#3182BD',fillOpacity:.25},interactive:false});
+ apply(true);
+ ['l-titik','l-heat','l-hex','l-buf'].forEach(id=>$(id).dispatchEvent(new Event('change')));
+}
+
+/* ---------- filter dan statistik ---------- */
+let chart=null,showAll=false,cityRows=[];
+const lbl={id:'lbl',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fillStyle='#1c2b33';x.font='600 12px Figtree,sans-serif';x.textBaseline='middle';
+ c.getDatasetMeta(0).data.forEach((b,i)=>x.fillText(fmt(c.data.datasets[0].data[i]),b.x+6,b.y));x.restore()}};
+
+function drawChart(){
+ const rows=showAll?cityRows:cityRows.slice(0,5);
+ $('cwrap').style.height=(rows.length*38+14)+'px';
+ if(chart)chart.destroy();
+ if(!rows.length||!window.Chart)return;
+ chart=new Chart($('chart'),{type:'bar',plugins:[lbl],
+  data:{labels:rows.map(r=>r[0]),datasets:[{data:rows.map(r=>r[1]),backgroundColor:'#0e6b6b',borderRadius:3,barPercentage:.62,categoryPercentage:1}]},
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:false,layout:{padding:{right:44}},
+   plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(c.parsed.x)+' sekolah'}}},
+   scales:{x:{display:false,beginAtZero:true},y:{grid:{display:false},border:{display:false},ticks:{font:{size:12},color:'#1c2b33',callback(v){return short(this.getLabelForValue(v))}}}}}});
+ $('lihat').style.display=cityRows.length>5?'block':'none';
+ $('lihat').textContent=showAll?'Tampilkan 5 teratas':'Lihat semua ('+cityRows.length+' wilayah)';
+}
+$('lihat').onclick=()=>{showAll=!showAll;drawChart()};
+
+let pending=false,heatData=[];
+function setPending(v){pending=v;const b=$('b-apply');b.classList.toggle('on',v);b.textContent=v?'Terapkan sekarang':'Terapkan filter'}
+function apply(fit){
+ const on=[...document.querySelectorAll('.jj:checked')].map(c=>c.value),st=$('status').value,kt=$('kota').value;
+ filtered=schools.filter(s=>on.includes(s.j)&&(!st||s.p.status_label===st)&&(!kt||s.p.city_name===kt));
+ setPending(false);
+ try{
+  $('total').innerHTML=fmt(filtered.length)+' <small>sekolah</small>';
+  const by={};filtered.forEach(s=>by[s.p.city_name]=(by[s.p.city_name]||0)+1);
+  cityRows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  const neg=filtered.filter(s=>s.p.status_label==='Negeri').length;
+  $('ns').textContent='Negeri '+fmt(neg)+', swasta '+fmt(filtered.length-neg);
+  drawChart();
+ }catch(e){console.error('statistik',e)}
+ try{cluster.clearLayers();cluster.addLayers(filtered.map(s=>s.m))}catch(e){console.error('titik',e)}
+ heatData=filtered.map(s=>[s.lat,s.lng,.6]);
+ if(L.heatLayer&&map.hasLayer(heat)){try{heat.setLatLngs(heatData)}catch(e){console.error('heat',e)}}
+ try{if((fit===true||kt)&&filtered.length)map.fitBounds(L.latLngBounds(filtered.map(s=>[s.lat,s.lng])),{padding:[30,30]})}catch(e){}
+}
+$('status').onchange=()=>setPending(true);$('kota').onchange=()=>setPending(true);
+$('b-apply').onclick=()=>apply();
+$('reset').onclick=()=>{document.querySelectorAll('.jj').forEach(c=>c.checked=true);$('status').value='';$('kota').value='';$('q').value='';$('hasil').style.display='none';apply(true)};
+
+/* ---------- layer ---------- */
+$('l-titik').onchange=e=>e.target.checked?cluster.addTo(map):map.removeLayer(cluster);
+$('l-heat').onchange=e=>{if(!L.heatLayer){alert('Plugin heatmap gagal dimuat. Cek koneksi internet.');e.target.checked=false;return}
+ if(e.target.checked){heat.addTo(map);try{heat.setLatLngs(heatData)}catch(x){console.error(x)}}else map.removeLayer(heat)};
+$('l-hex').onchange=e=>e.target.checked?hexL.addTo(map):map.removeLayer(hexL);
+$('l-buf').onchange=e=>e.target.checked?bufL.addTo(map):map.removeLayer(bufL);
+
+/* ---------- pencarian ---------- */
+$('q').oninput=e=>{
+ const v=e.target.value.trim().toLowerCase(),box=$('hasil');
+ if(v.length<2){box.style.display='none';return}
+ const r=schools.filter(s=>String(s.p.school_name).toLowerCase().includes(v)||String(s.p.npsn).includes(v)).slice(0,8);
+ box.innerHTML=r.length?r.map(s=>`<div data-i="${s.i}">${esc(s.p.school_name)}<small>${esc(s.p.npsn)} &middot; ${esc(s.p.city_name)}</small></div>`).join(''):'<div>Tidak ditemukan</div>';
+ box.style.display='block';
+};
+$('hasil').onclick=e=>{
+ const d=e.target.closest('[data-i]');if(!d)return;
+ const s=schools[+d.dataset.i];$('hasil').style.display='none';
+ if(!$('l-titik').checked){$('l-titik').checked=true;cluster.addTo(map)}
+ if(!filtered.includes(s))$('reset').click();
+ cluster.zoomToShowLayer(s.m,()=>s.m.openPopup());
+};
+
+/* ---------- sekolah terdekat ---------- */
+let origin=null,nStage='Semua',picking=false;
+$('nstage').innerHTML=['Semua','SD','SMP','SMA','SMK','SLB'].map(k=>`<button class="chip sec${k==='Semua'?' on':''}" data-k="${k}">${k}</button>`).join('');
+$('nstage').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;nStage=b.dataset.k;
+ document.querySelectorAll('#nstage .chip').forEach(c=>c.classList.toggle('on',c===b));runNearest(false)};
+$('ncount').onchange=()=>runNearest(false);
+$('rad').oninput=e=>{$('rv').textContent=e.target.value;runNearest(false)};
+const msg=t=>$('nmsg').textContent=t||'';
+
+function runNearest(fit){
+ if(!origin||!schools.length)return;
+ dekatLayer.clearLayers();
+ const R=+$('rad').value*1000;
+ L.marker(origin).addTo(dekatLayer);
+ L.circle(origin,{radius:R,color:'#0e6b6b',weight:2,fillOpacity:.08,interactive:false}).addTo(dekatLayer);
+ const all=schools.map(s=>({s,d:map.distance(origin,[s.lat,s.lng])}));
+ const cnt={},dalam=all.filter(x=>x.d<=R);dalam.forEach(x=>cnt[x.s.j]=(cnt[x.s.j]||0)+1);
+ const pool=all.filter(x=>nStage==='Semua'||x.s.j===nStage).sort((a,b)=>a.d-b.d).slice(0,+$('ncount').value);
+ pool.forEach(x=>L.polyline([origin,[x.s.lat,x.s.lng]],{color:'#0e6b6b',weight:2,dashArray:'5 5',interactive:false}).addTo(dekatLayer));
+ $('dekat').innerHTML=`<div class="ring"><b>${fmt(dalam.length)}</b> sekolah dalam radius ${$('rad').value} km<br><small>${Object.keys(COL).map(k=>k+' '+(cnt[k]||0)).join(', ')}</small></div>`+
+  `<div style="margin:10px 0 2px;font-weight:600">${pool.length} ${nStage==='Semua'?'sekolah':nStage} terdekat</div>`+
+  pool.map((x,i)=>`<div class="it" data-i="${x.s.i}">${i+1}. ${esc(x.s.p.school_name)}<br><small>${esc(x.s.p.stage)} &middot; ${esc(x.s.p.city_name)} &middot; <b>${(x.d/1000).toFixed(2).replace('.',',')} km</b></small></div>`).join('');
+ if(pool.length&&pool[0].d>150000)msg('Lokasi ini jauh dari Sumatera Barat (lebih dari 150 km dari sekolah terdekat).');
+ if(fit&&pool.length)map.fitBounds(L.latLngBounds([origin,...pool.map(x=>[x.s.lat,x.s.lng])]),{padding:[50,50],maxZoom:14});
+}
+$('dekat').onclick=e=>{const d=e.target.closest('[data-i]');if(!d)return;const s=schools[+d.dataset.i];
+ map.setView([s.lat,s.lng],15);L.popup().setLatLng([s.lat,s.lng]).setContent(popup(s)).openOn(map)};
+
+$('b-pick').onclick=()=>{picking=!picking;$('b-pick').classList.toggle('on',picking);
+ map.getContainer().style.cursor=picking?'crosshair':'';msg(picking?'Klik lokasi di peta.':'')};
+map.on('click',e=>{if(!picking)return;origin=e.latlng;picking=false;$('b-pick').classList.remove('on');
+ map.getContainer().style.cursor='';msg('');runNearest(true)});
+
+$('b-clear').onclick=()=>{
+ origin=null;picking=false;nStage='Semua';
+ dekatLayer.clearLayers();$('dekat').innerHTML='';msg('');
+ $('b-pick').classList.remove('on');map.getContainer().style.cursor='';
+ $('ncount').value='5';$('rad').value=5;$('rv').textContent='5';
+ document.querySelectorAll('#nstage .chip').forEach(c=>c.classList.toggle('on',c.dataset.k==='Semua'));
+ map.setView([-0.8,100.6],8);
+};
+$('b-gps').onclick=()=>{
+ if(!navigator.geolocation){msg('Browser tidak mendukung lokasi. Gunakan Pilih titik di peta.');return}
+ msg('Mencari lokasi Anda...');
+ navigator.geolocation.getCurrentPosition(p=>{
+  origin=L.latLng(p.coords.latitude,p.coords.longitude);
+  msg('Lokasi ditemukan, akurasi sekitar '+Math.round(p.coords.accuracy)+' m.');
+  runNearest(true);
+ },()=>msg('Lokasi tidak bisa diakses. Izinkan akses lokasi di browser, atau gunakan Pilih titik di peta.'),{enableHighAccuracy:true,timeout:12000});
+};
+
+/* ---------- muat data ---------- */
+Promise.all(['sekolah.geojson','kepadatan.geojson','buffer.geojson'].map(u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' tidak ditemukan');return r.json()})))
+ .then(([a,b,c])=>build(a,b,c))
+ .catch(err=>{console.error(err);const e=$('err');e.style.display='block';
+  e.innerHTML='Gagal memuat data: '+esc(err.message)+'. Pastikan tiga file GeoJSON satu folder dengan index.html dan buka lewat Live Server. Tekan F12, tab Console, untuk detail error.'});
+</script>
+</body>
+</html>
